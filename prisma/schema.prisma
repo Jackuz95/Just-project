@@ -1,0 +1,171 @@
+// FleetView data model.
+//
+// Multi-tenant: every business record hangs off Organization, and every
+// query in the app must be scoped by organizationId. SQLite is used for
+// local dev/demo; swap the datasource to postgresql for production without
+// changing the models (Prisma's schema is provider-agnostic for these types).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite has no native enum type, so status/role fields below are plain
+// strings constrained by the TS union types in src/lib/enums.ts. Swapping
+// the datasource to postgresql later lets these become real Prisma enums.
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  users   User[]
+  trucks  Truck[]
+  drivers Driver[]
+}
+
+model User {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  email          String       @unique
+  passwordHash   String
+  role           String // Role: MANAGER | FLEET_ASSOCIATE | DSP_ASSOCIATE
+  createdAt      DateTime     @default(now())
+
+  managedTrucks        Truck[] @relation("ManagerOf")
+  fleetAssociateTrucks Truck[] @relation("FleetAssociateOf")
+  dspAssociateTrucks   Truck[] @relation("DspAssociateOf")
+  fleetUpdates         FleetUpdate[]
+}
+
+model Driver {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  phone          String?
+  email          String?
+  licenseNumber  String?
+  createdAt      DateTime     @default(now())
+
+  truck Truck?
+}
+
+model Truck {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  unitNumber String
+  make       String
+  model      String
+  year       Int
+  vin        String?
+  status     String @default("ACTIVE") // TruckStatus: ACTIVE | IN_SHOP | OUT_OF_SERVICE | IDLE
+
+  mileage Int @default(0)
+
+  // Live location — manual/mock today, designed to be overwritten by a
+  // telematics webhook (Samsara/Motive/Geotab) later without a schema change.
+  locationLabel String?
+  locationLat   Float?
+  locationLng   Float?
+  locationUpdatedAt DateTime?
+
+  driverId String? @unique
+  driver   Driver? @relation(fields: [driverId], references: [id])
+
+  managerId String?
+  manager   User?   @relation("ManagerOf", fields: [managerId], references: [id])
+
+  fleetAssociateId String?
+  fleetAssociate   User?   @relation("FleetAssociateOf", fields: [fleetAssociateId], references: [id])
+
+  dspAssociateId String?
+  dspAssociate   User?   @relation("DspAssociateOf", fields: [dspAssociateId], references: [id])
+
+  photoUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  loads        Load[]
+  maintenance  MaintenanceRecord[]
+  tires        TireRecord[]
+  photos       TruckPhoto[]
+  updates      FleetUpdate[]
+}
+
+model Load {
+  id        String     @id @default(cuid())
+  truckId   String
+  truck     Truck      @relation(fields: [truckId], references: [id])
+
+  loadType    String
+  origin      String
+  destination String
+  miles       Float
+  rate        Float // total rate for the load, in USD
+  status      String @default("BOOKED") // LoadStatus: BOOKED | IN_TRANSIT | DELIVERED | CANCELLED
+
+  pickupDate   DateTime
+  deliveryDate DateTime?
+
+  createdAt DateTime @default(now())
+}
+
+model MaintenanceRecord {
+  id      String @id @default(cuid())
+  truckId String
+  truck   Truck  @relation(fields: [truckId], references: [id])
+
+  type          String // e.g. "Oil Change", "DOT Inspection", "Brake Service"
+  status        String @default("SCHEDULED") // MaintenanceStatus: SCHEDULED | DUE_SOON | OVERDUE | COMPLETED
+  dueDate       DateTime?
+  dueMileage    Int?
+  completedDate DateTime?
+  notes         String?
+
+  createdAt DateTime @default(now())
+}
+
+model TireRecord {
+  id      String @id @default(cuid())
+  truckId String
+  truck   Truck  @relation(fields: [truckId], references: [id])
+
+  position    String // e.g. "Front Left", "Drive Axle Right Outer"
+  condition   String @default("GOOD") // TireCondition: GOOD | WORN | REPLACE_SOON | REPLACE_NOW
+  treadDepth  Float? // 32nds of an inch
+  lastChecked DateTime?
+
+  createdAt DateTime @default(now())
+}
+
+model TruckPhoto {
+  id      String @id @default(cuid())
+  truckId String
+  truck   Truck  @relation(fields: [truckId], references: [id])
+
+  url       String
+  caption   String?
+  createdAt DateTime @default(now())
+}
+
+model FleetUpdate {
+  id      String @id @default(cuid())
+  truckId String
+  truck   Truck  @relation(fields: [truckId], references: [id])
+
+  authorId String?
+  author   User?   @relation(fields: [authorId], references: [id])
+
+  message   String
+  createdAt DateTime @default(now())
+}
