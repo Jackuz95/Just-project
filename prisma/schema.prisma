@@ -23,6 +23,10 @@ model Organization {
   name      String
   createdAt DateTime @default(now())
 
+  // Shared secret a telematics provider (or the bundled simulator script)
+  // presents in the webhook URL to authenticate location pings for this org.
+  webhookToken String @unique @default(cuid())
+
   users   User[]
   trucks  Truck[]
   drivers Driver[]
@@ -71,12 +75,17 @@ model Truck {
 
   mileage Int @default(0)
 
-  // Live location — manual/mock today, designed to be overwritten by a
-  // telematics webhook (Samsara/Motive/Geotab) later without a schema change.
+  // The vehicle/device ID a telematics provider (Samsara, Motive, Geotab) or
+  // the bundled simulator script uses to identify this truck in webhook pings.
+  externalId String? @unique
+
+  // Live location, kept current by POST /api/webhooks/telematics/[token].
   locationLabel String?
   locationLat   Float?
   locationLng   Float?
   locationUpdatedAt DateTime?
+
+  locationPings LocationPing[]
 
   driverId String? @unique
   driver   Driver? @relation(fields: [driverId], references: [id])
@@ -156,6 +165,26 @@ model TruckPhoto {
   url       String
   caption   String?
   createdAt DateTime @default(now())
+}
+
+// Raw audit trail of every location ping a telematics source has sent for a
+// truck. Truck.locationLabel/Lat/Lng/UpdatedAt hold only the latest snapshot
+// (what the dashboard reads); this table is the history behind it, ready to
+// back a "live trail" map view later.
+model LocationPing {
+  id      String @id @default(cuid())
+  truckId String
+  truck   Truck  @relation(fields: [truckId], references: [id])
+
+  lat      Float
+  lng      Float
+  label    String?
+  speedMph Float?
+  source   String @default("webhook") // e.g. "webhook", "simulator"
+
+  receivedAt DateTime @default(now())
+
+  @@index([truckId, receivedAt])
 }
 
 model FleetUpdate {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { FleetTruck } from "@/lib/fleet";
 import { Badge } from "@/components/badges";
 import TruckDetailModal from "@/components/TruckDetailModal";
+import { formatRelativeTime, isLive } from "@/lib/time";
 
 export default function FleetGrid({ trucks }: { trucks: FleetTruck[] }) {
   const [selected, setSelected] = useState<FleetTruck | null>(null);
@@ -40,9 +41,19 @@ export default function FleetGrid({ trucks }: { trucks: FleetTruck[] }) {
                   <span className="text-slate-400">Driver: </span>
                   {truck.driver?.name ?? "Unassigned"}
                 </p>
-                <p>
+                <p className="flex items-center gap-1.5">
                   <span className="text-slate-400">Location: </span>
                   {truck.location.label ?? "Unknown"}
+                  {isLive(truck.location.updatedAt) ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-600">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      live
+                    </span>
+                  ) : truck.location.updatedAt ? (
+                    <span className="text-slate-400">
+                      ({formatRelativeTime(truck.location.updatedAt)})
+                    </span>
+                  ) : null}
                 </p>
                 <p>
                   <span className="text-slate-400">Mileage: </span>
