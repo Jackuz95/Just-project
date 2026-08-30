@@ -119,6 +119,7 @@ async function main() {
         vin: `1FUJA6CV${10000 + i}XLAA${100 + i}`,
         status: spec.status,
         mileage: 80000 + i * 23000,
+        externalId: `DEVICE-${spec.unit}`,
         locationLabel: cityName,
         locationLat: lat,
         locationLng: lng,
@@ -247,6 +248,19 @@ async function main() {
   console.log("  manager@northstarfreight.com");
   console.log("  fleet@northstarfreight.com");
   console.log("  dsp@northstarfreight.com");
+  console.log("");
+  console.log("Telematics webhook token for this org:", org.webhookToken);
+  console.log("Example ping:");
+  console.log(
+    `  curl -X POST http://localhost:3000/api/webhooks/telematics/${org.webhookToken} \\`
+  );
+  console.log(`    -H "Content-Type: application/json" \\`);
+  console.log(
+    `    -d '{"externalId":"DEVICE-NS-101","lat":32.78,"lng":-96.80,"label":"Dallas, TX"}'`
+  );
+  console.log("");
+  console.log("Or run the simulator to keep all seeded trucks moving:");
+  console.log("  node scripts/simulate-telematics.mjs");
 }
 
 main()

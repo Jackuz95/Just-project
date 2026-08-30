@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FleetTruck } from "@/lib/fleet";
 import { Badge } from "@/components/badges";
+import { formatRelativeTime, isLive } from "@/lib/time";
 
 const TABS = ["Overview", "Maintenance & Tires", "Loads & Rates", "Photos", "Activity"] as const;
 type Tab = (typeof TABS)[number];
@@ -82,12 +83,21 @@ export default function TruckDetailModal({
                   Truck & Location
                 </h3>
                 <InfoRow label="Mileage" value={`${truck.mileage.toLocaleString()} mi`} />
-                <InfoRow label="Current location" value={truck.location.label ?? "Unknown"} />
+                <InfoRow
+                  label="Current location"
+                  value={
+                    isLive(truck.location.updatedAt)
+                      ? `${truck.location.label ?? "Unknown"} · 🟢 live`
+                      : truck.location.label ?? "Unknown"
+                  }
+                />
                 <InfoRow
                   label="Location updated"
                   value={
                     truck.location.updatedAt
-                      ? new Date(truck.location.updatedAt).toLocaleString()
+                      ? `${new Date(truck.location.updatedAt).toLocaleString()} (${formatRelativeTime(
+                          truck.location.updatedAt
+                        )})`
                       : "—"
                   }
                 />
